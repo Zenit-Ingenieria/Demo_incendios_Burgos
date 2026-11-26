@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>INFOCAL Burgos · Visor de Autoprotección y Emergencias (Demo)</title>
+
+  <!-- Leaflet CSS (Open Source, sin licencias ni API Keys) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+  <style>
+    :root {
+      --bg-dark: #132238;
+      --bg-panel: #ffffff;
+      --bg-soft: #f4f6f9;
+      --primary: #1b4965;
+      --primary-light: #2c6e91;
+      --danger: #d62828;
+      --danger-dark: #a61c1c;
+      --warning: #e07a16;
+      --success: #2a9d5c;
+      --text-main: #1f2937;
+      --text-muted: #6b7280;
+      --border: #dde3ea;
+      --shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+      --header-h: 60px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg-soft);
+      color: var(--text-main);
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* CABECERA FIJA */
+    header {
+      height: var(--header-h);
+      background: var(--bg-dark);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 10px;
+      z-index: 1100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #e63946, #f77f00);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 19px;
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: #b8c7d9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .muni-select {
+      background: #1f3654;
+      color: #fff;
+      border: 1px solid #35567e;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .muni-select:focus {
+      border-color: #60a5fa;
+    }
+
+    .btn-112 {
+      background: var(--danger);
+      color: #fff;
+      text-decoration: none;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(214, 40, 40, 0.45);
+      transition: transform 0.12s, background 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-112:hover {
+      background: var(--danger-dark);
+      transform: translateY(-1px);
+    }
+
+    /* CONTENEDOR PRINCIPAL */
+    .main-container {
+      flex: 1;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* PANEL LATERAL IZQUIERDO */
+    .sidebar {
+      width: 400px;
+      max-width: 100%;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 1000;
+      box-shadow: 2px 0 12px rgba(0,0,0,0.08);
+      transition: transform 0.25s ease;
+    }
+
+    /* PESTAÑAS DEL PANEL */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: #eef2f6;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 10px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      border-bottom: 3px solid transparent;
+      transition: all 0.15s;
+    }
+
+    .tab-btn span.ico {
+      font-size: 16px;
+    }
+
+    .tab-btn.active {
+      color: var(--primary);
+      background: #fff;
+      border-bottom-color: var(--primary);
+    }
+
+    .tab-btn.tab-alert.active {
+      color: var(--danger);
+      border-bottom-color: var(--danger);
+    }
+
+    .panel-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+    }
+
+    .tab-pane {
+      display: none;
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    /* MAPA */
+    .map-wrapper {
+      flex: 1;
+      position: relative;
+      height: 100%;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* BARRA INFERIOR DE COORDENADAS */
+    .coords-bar {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      z-index: 900;
+      background: rgba(19, 34, 56, 0.9);
+      color: #fff;
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      pointer-events: none;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    }
+
+    /* BOTÓN FLOTANTE MÓVIL / MODO MARCAR */
+    .map-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 950;
+      background: var(--warning);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .map-banner.visible {
+      display: flex;
+    }
+
+    .mobile-toggle {
+      display: none;
+      position: absolute;
+      bottom: 18px;
+      right: 14px;
+      z-index: 1050;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+      cursor: pointer;
+    }
+
+    /* COMPONENTES INTERNOS DEL PANEL */
+    .demo-pill {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+
+    .card-danger {
+      background: #fff5f5;
+      border-color: #fecaca;
+    }
+
+    .card-success {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+    }
+
+    .card-warning {
+      background: #fffbeb;
+      border-color: #fde68a;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--bg-dark);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .muted {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* ASISTENTE DE 4 CLICS */
+    .stepper {
+      display: flex;
+      gap: 6px;
+      margin: 10px 0 14px;
+    }
+
+    .step-dot {
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      transition: background 0.2s;
+    }
+
+    .step-dot.done {
+      background: var(--success);
+    }
+
+    .step-dot.current {
+      background: var(--danger);
+    }
+
+    .wizard-step {
+      display: none;
+    }
+
+    .wizard-step.active {
+      display: block;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .step-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--danger);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .step-question {
+      font-size: 15.5px;
+      font-weight: 800;
+      color: var(--bg-dark);
+      margin-bottom: 10px;
+      line-height: 1.3;
+    }
+
+    .choice-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.15s;
+    }
+
+    .choice-btn:hover {
+      border-color: var(--primary);
+      background: #f8fafc;
+      transform: translateX(2px);
+    }
+
+    .choice-btn .c-ico {
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .choice-btn .c-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: block;
+    }
+
+    .choice-btn .c-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .btn-block {
+      width: 100%;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      text-decoration: none;
+      transition: opacity 0.15s;
+    }
+
+    .btn-block:hover { opacity: 0.92; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline {
+      background: #fff;
+      color: var(--primary);
+      border: 1.5px solid var(--primary);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .script-box {
+      background: #fff;
+      border: 1px dashed #dc2626;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #111827;
+      margin: 8px 0;
+      white-space: pre-line;
+    }
+
+    .advice-list {
+      padding-left: 18px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--text-main);
+    }
+
+    .advice-list li {
+      margin-bottom: 5px;
+    }
+
+    /* CAPAS Y LEYENDA */
+    .layer-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 7px;
+      background: #fff;
+    }
+
+    .layer-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .swatch {
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .swatch-line {
+      width: 18px;
+      height: 4px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .switch {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* DIRECTORIO TELEFÓNICO */
+    .phone-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 10px;
+      border-bottom: 1px solid #eef2f6;
+      gap: 8px;
+    }
+
+    .phone-row:last-child { border-bottom: none; }
+
+    .phone-info strong {
+      display: block;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    .phone-info span {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .call-chip {
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+      text-decoration: none;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .call-chip.red {
+      background: var(--danger);
+      color: #fff;
+      border-color: var(--danger);
+    }
+
+    /* TABLA RECURSOS */
+    .res-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+
+    .res-table th, .res-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 7px 5px;
+      text-align: left;
+    }
+
+    .res-table th {
+      color: var(--text-muted);
+      font-weight: 700;
+      background: #f8fafc;
+    }
+
+    /* MARCADORES PERSONALIZADOS LEAFLET */
+    .custom-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 14px;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.38);
+    }
+
+    .popup-box {
+      min-width: 205px;
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+
+    .popup-box h4 {
+      font-size: 13.5px;
+      color: var(--bg-dark);
+      margin-bottom: 4px;
+    }
+
+    .popup-meta {
+      color: #4b5563;
+      margin-bottom: 8px;
+    }
+
+    .popup-gmaps {
+      display: inline-block;
+      background: var(--primary);
+      color: #fff !important;
+      text-decoration: none;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .footer-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      background: #f8fafc;
+      flex-shrink: 0;
+    }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 2000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+
+    .toast.show { opacity: 1; }
+
+    /* RESPONSIVE MÓVIL */
+    @media (max-width: 820px) {
+      .brand-sub { display: none; }
+      .muni-select { max-width: 130px; font-size: 12px; padding: 6px; }
+      .btn-112 { padding: 7px 10px; font-size: 12.5px; }
+
+      .sidebar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        transform: translateX(0);
+      }
+
+      .sidebar.collapsed {
+        transform: translateX(-100%);
+      }
+
+      .mobile-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .coords-bar {
+        font-size: 10px;
+        max-width: 62%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- CABECERA FIJA -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🔥</div>
+      <div class="brand-text">
+        <span class="brand-title">INFOCAL Burgos · Autoprotección Local</span>
+        <span class="brand-sub">Visor Web Estático (Demo Operativa · ZENIT Ingeniería)</span>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <select id="muniSelect" class="muni-select" aria-label="Seleccionar municipio">
+        <option value="covarrubias">Covarrubias (Plan)</option>
+        <option value="silos">Santo Domingo de Silos (Plan)</option>
+        <option value="lerma">Lerma (Plan)</option>
+      </select>
+
+      <a href="tel:112" class="btn-112" onclick="notifyCall112(event)">
+        📞 1-1-2
+      </a>
+    </div>
+  </header>
+
+  <!-- CUERPO PRINCIPAL -->
+  <div class="main-container">
+
+    <!-- PANEL LATERAL -->
+    <aside id="sidebar" class="sidebar">
+      <nav class="tabs">
+        <button class="tab-btn tab-alert active" data-tab="asistente">
+          <span class="ico">🚨</span>
+          <span>Asistente</span>
+        </button>
+        <button class="tab-btn" data-tab="capas">
+          <span class="ico">🗺️</span>
+          <span>Capas</span>
+        </button>
+        <button class="tab-btn" data-tab="directorio">
+          <span class="ico">📞</span>
+          <span>Teléfonos</span>
+        </button>
+        <button class="tab-btn" data-tab="recursos">
+          <span class="ico">🚒</span>
+          <span>Plan y Medios</span>
+        </button>
+      </nav>
+
+      <div class="panel-content">
+
+        <!-- PESTAÑA 1: ASISTENTE EN 4 CLICS -->
+        <section id="tab-asistente" class="tab-pane active">
+          <span class="demo-pill">Prototipo Demo · Datos simulados</span>
+
+          <!-- Banner 112 siempre arriba -->
+          <div class="card card-danger">
+            <div class="section-title" style="color: var(--danger-dark);">
+              ⚠️ Primer paso obligatorio ante fuego
+            </div>
+            <p class="muted" style="margin-bottom: 9px;">
+              La activación oficial del Plan INFOCAL se realiza siempre llamando al <strong>1-1-2</strong>. Completa estos <strong>4 clics</strong> para obtener tus coordenadas exactas, el guion de aviso y tu ruta segura de evacuación.
+            </p>
+            <a href="tel:112" class="btn-block btn-danger" onclick="notifyCall112(event)">
+              📞 LLAMAR AHORA AL 1-1-2 (EMERGENCIAS)
+            </a>
+          </div>
+
+          <!-- Indicador de progreso 4 pasos -->
+          <div class="stepper" id="stepper">
+            <div class="step-dot current" id="dot-1"></div>
+            <div class="step-dot" id="dot-2"></div>
+            <div class="step-dot" id="dot-3"></div>
+            <div class="step-dot" id="dot-4"></div>
+          </div>
+
+          <!-- PASO 1: UBICACIÓN -->
+          <div class="wizard-step active" id="step-1">
+            <div class="step-label">Paso 1 de 4 · Ubicación</div>
+            <div class="step-question">¿Dónde te encuentras o dónde ves la incidencia?</div>
+            <div class="choice-grid">
+              <button class="choice-btn" onclick="useGPSLocation()">
+                <span class="c-ico">📍</span>
+                <span>
+                  <span class="c-title">Usar mi ubicación GPS actual</span>
+                  <span class="c-desc">Obtiene coordenadas exactas del móvil automáticamente</span>
+                </span>
+              </button>
+              <button class="choice-btn" onclick="enableMapPickMode()">
+                <span class="c-ico">🎯</span>
+                <span>
+                  <span class="c-title">Marcar el punto en el mapa</span>
+                  <span class="c-desc">Haz clic sobre el lugar exacto en el visor</span>
+                </span>
+              </button>
+              <button class="choice-btn" onclick="useSimulatedIncident()">
+                <span class="c-ico">🧪</span>
+                <span>
+                  <span class="c-title">Simular ubicación en la interfaz (Demo)</span>
+                  <span class="c-desc">Coloca un punto de prueba en el municipio seleccionado</span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- PASO 2: TIPO DE INCIDENCIA -->
+          <div class="wizard-step" id="step-2">
+            <div class="step-label">Paso 2 de 4 · Situación</div>
+            <div class="step-question">¿Qué situación observas en este momento?</div>
+            <div class="choice-grid">
+              <button class="choice-btn" onclick="selectSituation('Columna de humo o llama visible cerca del núcleo')">
+                <span class="c-ico">🔥</span>
+                <span>
+                  <span class="c-title">Fuego o columna de humo visible</span>
+                  <span class="c-desc">Incendio forestal o agrícola cercano</span>
+                </span>
+              </button>
+              <button class="choice-btn" onclick="selectSituation('Humo denso alcanzando viviendas o calles')">
+                <span class="c-ico">💨</span>
+                <span>
+                  <span class="c-title">Humo denso en el pueblo / viviendas</span>
+                  <span class="c-desc">Baja visibilidad o cenizas en el núcleo urbano</span>
+                </span>
+              </button>
+              <button class="choice-btn" onclick="selectSituation('Vía de salida cortada o dificultada por humo/fuego')">
+                <span class="c-ico">🚧</span>
+                <span>
+                  <span class="c-title">Camino o carretera afectada</span>
+                  <span class="c-desc">Necesito ruta alternativa de evacuación</span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- PASO 3: HERIDOS / VULNERABLES -->
+          <div class="wizard-step" id="step-3">
+            <div class="step-label">Paso 3 de 4 · Personas afectadas</div>
+            <div class="step-question">¿Alguien ha sufrido algún accidente o requiere ayuda especial?</div>
+            <div class="choice-grid">
+              <button class="choice-btn" onclick="selectCasualties('SÍ — HAY HERIDOS O PERSONAS AFECTADAS (Prioridad sanitaria)', true)">
+                <span class="c-ico">🚑</span>
+                <span>
+                  <span class="c-title">Sí, hay heridos, quemaduras o inhalación de humo</span>
+                  <span class="c-desc">Indicar prioridad sanitaria inmediata al 1-1-2</span>
+                </span>
+              </button>
+              <button class="choice-btn" onclick="selectCasualties('Hay personas con movilidad reducida / mayores que requieren apoyo', true)">
+                <span class="c-ico">♿</span>
+                <span>
+                  <span class="c-title">Sin heridos, pero hay personas vulnerables</span>
+                  <span class="c-desc">Mayores, menores o movilidad reducida</span>
+                </span>
+              </button>
+              <button class="choice-btn" onclick="selectCasualties('No hay heridos ni accidentes reportados', false)">
+                <span class="c-ico">✅</span>
+                <span>
+                  <span class="c-title">No, todas las personas estamos ilesas</span>
+                  <span class="c-desc">Sin necesidad de asistencia médica urgente</span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- PASO 4: ENTORNO -->
+          <div class="wizard-step" id="step-4">
+            <div class="step-label">Paso 4 de 4 · Tu entorno</div>
+            <div class="step-question">¿Dónde te encuentras ahora mismo?</div>
+            <div class="choice-grid">
+              <button class="choice-btn" onclick="selectEnvironment('vivienda')">
+                <span class="c-ico">🏠</span>
+                <span>
+                  <span class="c-title">En una vivienda o dentro del núcleo urbano</span>
+                  <span class="c-desc">Pautas de confinamiento seguro y evacuación ordenada</span>
+                </span>
+              </button>
+              <button class="choice-btn" onclick="selectEnvironment('campo')">
+                <span class="c-ico">🌲</span>
+                <span>
+                  <span class="c-title">En el monte, campo abierto o vehículo</span>
+                  <span class="c-desc">Pautas de alejamiento rápido hacia punto seguro</span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- RESULTADO FINAL DEL ASISTENTE -->
+          <div class="wizard-step" id="step-result">
+            <div class="card card-danger">
+              <div class="section-title" style="color: var(--danger-dark);">
+                📋 1. Información lista para indicar al 1-1-2
+              </div>
+              <p class="muted">Lee o transmite estos datos exactos al operador de emergencias:</p>
+              <div class="script-box" id="emergencyScript"></div>
+              <div class="btn-row">
+                <a href="tel:112" class="btn-block btn-danger" onclick="notifyCall112(event)">📞 Llamar 1-1-2</a>
+                <button class="btn-block btn-outline" onclick="copyEmergencyScript()">📋 Copiar datos</button>
+              </div>
+            </div>
+
+            <div class="card card-success">
+              <div class="section-title" style="color: #166534;">
+                🛡️ 2. Tu punto seguro y ruta de evacuación
+              </div>
+              <div id="refugeRecommendation" class="muted" style="color: #1f2937; margin-bottom: 10px;"></div>
+              <div class="btn-row">
+                <a id="gmapsRouteBtn" href="#" target="_blank" rel="noopener" class="btn-block btn-success">
+                  🧭 Abrir en Google Maps
+                </a>
+                <button class="btn-block btn-primary" onclick="focusEvacuationOnMap()">
+                  🗺️ Ver en visor
+                </button>
+              </div>
+            </div>
+
+            <div class="card card-warning">
+              <div class="section-title" style="color: #9a3412;">
+                ✅ 3. Qué debes hacer ahora (Autoprotección)
+              </div>
+              <ul class="advice-list" id="adviceList"></ul>
+            </div>
+
+            <button class="btn-block btn-outline" onclick="resetWizard()">
+              🔄 Reiniciar cuestionario (4 clics)
+            </button>
+          </div>
+        </section>
+
+        <!-- PESTAÑA 2: CAPAS Y MAPA BASE -->
+        <section id="tab-capas" class="tab-pane">
+          <div class="card">
+            <div class="section-title">🛰️ Cartografía base</div>
+            <div class="btn-row">
+              <button class="btn-block btn-primary" id="base-osm" onclick="setBasemap('osm')">Mapa Calles</button>
+              <button class="btn-block btn-outline" id="base-sat" onclick="setBasemap('sat')">Ortofoto</button>
+              <button class="btn-block btn-outline" id="base-topo" onclick="setBasemap('topo')">Topográfico</button>
+            </div>
+          </div>
+
+          <div class="section-title" style="margin-top: 8px;">🗂️ Capas del Plan (GeoJSON estático)</div>
+          <p class="muted" style="margin-bottom: 10px;">
+            Cargadas directamente sin servidor WMS/WFS ni PostGIS. Pulsa sobre cualquier elemento del mapa para ver su ficha y abrir ruta GPS.
+          </p>
+
+          <label class="layer-item">
+            <span class="layer-left">
+              <span class="swatch" style="background: #16a34a;"></span>
+              Refugios y Espacios de Confinamiento
+            </span>
+            <input type="checkbox" class="switch" checked onchange="toggleLayer('refugios', this.checked)">
+          </label>
+
+          <label class="layer-item">
+            <span class="layer-left">
+              <span class="swatch-line" style="background: #0284c7;"></span>
+              Rutas de Evacuación Establecidas
+            </span>
+            <input type="checkbox" class="switch" checked onchange="toggleLayer('rutas', this.checked)">
+          </label>
+
+          <label class="layer-item">
+            <span class="layer-left">
+              <span class="swatch" style="background: #2563eb;"></span>
+              Puntos de Agua (Hidrantes / Balsas)
+            </span>
+            <input type="checkbox" class="switch" checked onchange="toggleLayer('agua', this.checked)">
+          </label>
+
+          <label class="layer-item">
+            <span class="layer-left">
+              <span class="swatch" style="background: #f97316; opacity: 0.65; border: 1.5px solid #c2410c;"></span>
+              Interfaz Urbano-Forestal (IUF)
+            </span>
+            <input type="checkbox" class="switch" checked onchange="toggleLayer('iuf', this.checked)">
+          </label>
+
+          <label class="layer-item">
+            <span class="layer-left">
+              <span class="swatch" style="background: #9333ea;"></span>
+              Elementos Vulnerables
+            </span>
+            <input type="checkbox" class="switch" checked onchange="toggleLayer('vulnerables', this.checked)">
+          </label>
+
+          <label class="layer-item">
+            <span class="layer-left">
+              <span class="swatch" style="background: #dc2626;"></span>
+              Centro Recepción de Medios (CRM)
+            </span>
+            <input type="checkbox" class="switch" checked onchange="toggleLayer('crm', this.checked)">
+          </label>
+        </section>
+
+        <!-- PESTAÑA 3: DIRECTORIO 24H -->
+        <section id="tab-directorio" class="tab-pane">
+          <div class="card">
+            <div class="section-title">📞 Directorio Operativo 24 horas</div>
+            <p class="muted" style="margin-bottom: 8px;">
+              Teléfonos clave del Anexo I del Plan Municipal (los números locales son ficticios para esta demostración).
+            </p>
+            <div id="directoryList"></div>
+          </div>
+
+          <div class="card card-warning">
+            <div class="section-title">📢 Avisos oficiales a la población</div>
+            <p class="muted" id="alertChannelsText"></p>
+          </div>
+        </section>
+
+        <!-- PESTAÑA 4: PLAN Y MEDIOS LOCALES -->
+        <section id="tab-recursos" class="tab-pane">
+          <div class="card">
+            <div class="section-title" id="planTitle">📘 Plan de Actuación Municipal</div>
+            <p class="muted" id="planSummary" style="margin-bottom: 10px;"></p>
+            <button class="btn-block btn-primary" onclick="showToast('En la versión final enlazará directamente al PDF oficial homologado del municipio.')">
+              📄 Descargar Plan Municipal (PDF)
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="section-title">🚒 Catálogo de Medios y Recursos Locales</div>
+            <table class="res-table">
+              <thead>
+                <tr>
+                  <th>Recurso</th>
+                  <th>Dotación / Capacidad</th>
+                  <th>Ubicación</th>
+                </tr>
+              </thead>
+              <tbody id="resourcesTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="card" style="background: #f8fafc;">
+            <div class="section-title">⚙️ Arquitectura Web Estática</div>
+            <p class="muted">
+              Aplicación autocontenida en <strong>HTML5 + Leaflet + GeoJSON</strong>. Sin licencias recurrentes, sin bases de datos PostGIS ni servidores WMS/WFS. Alojable gratuitamente en <strong>GitHub Pages</strong> o en los servidores de la Diputación de Burgos, con cesión íntegra del código fuente.
+            </p>
+          </div>
+        </section>
+
+      </div>
+
+      <div class="footer-note">
+        Prototipo técnico · <strong>ZENIT Ingeniería</strong> · Marco Plan INFOCAL (CyL)
+      </div>
+    </aside>
+
+    <!-- MAPA INTERACTIVO -->
+    <main class="map-wrapper">
+      <div id="map"></div>
+      <div id="pickBanner" class="map-banner">
+        🎯 Haz clic en el mapa para señalar la ubicación exacta
+        <button onclick="cancelMapPickMode()" style="background:#fff;color:#b45309;border:none;border-radius:6px;padding:2px 8px;font-weight:800;cursor:pointer;">Cancelar</button>
+      </div>
+      <div id="coordsBar" class="coords-bar">
+        Mueve el cursor o toca el mapa para leer coordenadas ETRS89 UTM 30N
+      </div>
+      <button id="mobileToggle" class="mobile-toggle" onclick="toggleMobilePanel()">
+        🗺️ Ver Mapa
+      </button>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <script>
+    /*************************************************************************
+     * 1. DATOS GEOESPACIALES EMBEBIDOS (GEOJSON ESTÁTICO - DEMO BURGOS)
+     * Para actualizar un municipio en el futuro solo hay que editar este bloque
+     * o sustituir los archivos .geojson del repositorio.
+     *************************************************************************/
+    const MUNICIPIOS = {
+      covarrubias: {
+        nombre: "Covarrubias",
+        comarca: "Comarca del Arlanza (Lote 1)",
+        tipo: "Plan de Actuación de Ámbito Local",
+        center: [42.0592, -3.5202],
+        zoom: 15,
+        simIncident: [42.0636, -3.5138],
+        poblacion: "515 habitantes censados (estimación estival: ~1.800 personas)",
+        superficie: "41,1 km² (62% superficie forestal arbolada y matorral)",
+        canalesAviso: "Megafonía municipal, toque de campanas de la Colegiata, bando móvil y grupo de difusión municipal.",
+        directorio: [
+          { nombre: "Emergencias Castilla y León", rol: "Activación oficial Plan INFOCAL", tel: "112", urgente: true },
+          { nombre: "Guardia Civil (COS Burgos)", rol: "Seguridad y corte de accesos", tel: "062", urgente: false },
+          { nombre: "Alcaldía · Dirección Plan Municipal", rol: "Responsable 24h (Demo)", tel: "947 000 101", urgente: false },
+          { nombre: "Suplente Dirección Local", rol: "Coordinación municipal (Demo)", tel: "947 000 102", urgente: false },
+          { nombre: "Parque de Bomberos Comarcal", rol: "Primera intervención (Demo)", tel: "947 000 108", urgente: false },
+          { nombre: "Consultorio / Centro de Salud", rol: "Asistencia sanitaria primaria (Demo)", tel: "947 000 115", urgente: false }
+        ],
+        recursos: [
+          { nombre: "Pick-up municipal con kit de extinción", cap: "Depósito 400 L + motobomba", ubi: "Nave Municipal" },
+          { nombre: "Cuadrilla municipal / operarios", cap: "3 operarios con EPI básico", ubi: "Ayuntamiento" },
+          { nombre: "Tractores agrícolas conveniados", cap: "4 unidades con grada/cuba", ubi: "Cooperativa local" },
+          { nombre: "Agrupación voluntaria local", cap: "8 personas formadas", ubi: "Centro Cívico" }
+        ],
+        refugios: [
+          { nombre: "Polideportivo Municipal (Albergue Principal)", lat: 42.0566, lon: -3.5236, aforo: "250 personas", accesibilidad: "Acceso adaptado PMR, agua y aseos", ruta: "Ruta Sur BU-905" },
+          { nombre: "Plaza Doña Urraca (Punto de Confinamiento / Reunión)", lat: 42.0588, lon: -3.5204, aforo: "400 personas (espacio abierto)", accesibilidad: "Acceso peatonal céntrico", ruta: "Acceso casco urbano" }
+        ],
+        rutas: [
+          {
+            nombre: "Ruta Evacuación R1 · Salida Oeste hacia Lerma (BU-905)",
+            estado: "Vía principal pavimentada (doble sentido)",
+            coords: [[42.0630, -3.5145], [42.0604, -3.5180], [42.0586, -3.5215], [42.0566, -3.5236], [42.0548, -3.5295]]
+          },
+          {
+            nombre: "Ruta Evacuación R2 · Salida Sur hacia Santo Domingo de Silos (BU-901)",
+            estado: "Vía secundaria alternativa",
+            coords: [[42.0588, -3.5204], [42.0562, -3.5190], [42.0528, -3.5172]]
+          }
+        ],
+        agua: [
+          { nombre: "Balsa Forestal Cerro San Olav", lat: 42.0648, lon: -3.5122, tipo: "Balsa de hormigón", cap: "120.000 L (carga autobomba y helicóptero)" },
+          { nombre: "Hidrante Plaza Mayor", lat: 42.0593, lon: -3.5199, tipo: "Hidrante columna Ø100", cap: "Red municipal · Presión 3,5 bar" },
+          { nombre: "Punto de aspiración Río Arlanza", lat: 42.0571, lon: -3.5221, tipo: "Acceso firme para autobomba", cap: "Caudal permanente" }
+        ],
+        vulnerables: [
+          { nombre: "Residencia de Mayores (Demo)", lat: 42.0582, lon: -3.5224, riesgo: "Alto · Colectivo vulnerable (requiere evacuación asistida)", dist: "210 m al monte" },
+          { nombre: "Área de Autocaravanas y Zona Recreativa", lat: 42.0575, lon: -3.5162, riesgo: "Medio-Alto · Población estacional", dist: "45 m a masa arbolada" },
+          { nombre: "Colegiata de San Cosme y San Damián", lat: 42.0580, lon: -3.5200, riesgo: "Patrimonio Cultural BIC", dist: "180 m al monte" }
+        ],
+        crm: [
+          { nombre: "CRM · Explanada Aparcamiento Sur", lat: 42.0558, lon: -3.5245, desc: "Superficie 3.500 m², acceso vehículos pesados y helisuperficie eventual." }
+        ],
+        iuf: [
+          {
+            nombre: "Franja Interfaz Urbano-Forestal Norte-Este",
+            riesgo: "Alto (contacto con sabinar y pinar)",
+            coords: [[42.0645, -3.5180], [42.0650, -3.5125], [42.0615, -3.5110], [42.0598, -3.5160], [42.0618, -3.5190]]
+          }
+        ]
+      },
+
+      silos: {
+        nombre: "Santo Domingo de Silos",
+        comarca: "Comarca de la Demanda (Lote 4)",
+        tipo: "Plan de Actuación de Ámbito Local",
+        center: [41.9617, -3.4197],
+        zoom: 15,
+        simIncident: [41.9652, -3.4150],
+        poblacion: "270 habitantes censados (alta afluencia turística en fines de semana y verano)",
+        superficie: "78,9 km² (74% superficie forestal: sabinar y encinar)",
+        canalesAviso: "Megafonía, campanas del Monasterio y aviso puerta a puerta por voluntarios locales.",
+        directorio: [
+          { nombre: "Emergencias Castilla y León", rol: "Activación oficial Plan INFOCAL", tel: "112", urgente: true },
+          { nombre: "Guardia Civil (COS Burgos)", rol: "Seguridad ciudadana", tel: "062", urgente: false },
+          { nombre: "Alcaldía · Dirección Plan Municipal", rol: "Responsable 24h (Demo)", tel: "947 000 201", urgente: false },
+          { nombre: "Parque de Bomberos Comarcal", rol: "Primera intervención (Demo)", tel: "947 000 208", urgente: false }
+        ],
+        recursos: [
+          { nombre: "Vehículo todo terreno municipal", cap: "Apoyo logístico y vigilancia", ubi: "Plaza Mayor" },
+          { nombre: "Cisterna agrícola conveniada", cap: "8.000 L", ubi: "Salida BU-910" },
+          { nombre: "Voluntariado local", cap: "6 personas", ubi: "Ayuntamiento" }
+        ],
+        refugios: [
+          { nombre: "Centro Polivalente Municipal (Refugio Seguro)", lat: 41.9606, lon: -3.4215, aforo: "180 personas", accesibilidad: "Acceso rodado y rampa PMR", ruta: "Ruta Oeste BU-910" }
+        ],
+        rutas: [
+          {
+            nombre: "Ruta Evacuación R1 · Salida hacia Caleruega / Aranda (BU-910)",
+            estado: "Carretera autonómica pavimentada",
+            coords: [[41.9648, -3.4155], [41.9620, -3.4195], [41.9606, -3.4215], [41.9582, -3.4265]]
+          }
+        ],
+        agua: [
+          { nombre: "Depósito Municipal Alto", lat: 41.9639, lon: -3.4176, tipo: "Boca de carga autobomba", cap: "90.000 L" },
+          { nombre: "Hidrante Acceso Monasterio", lat: 41.9616, lon: -3.4193, tipo: "Hidrante enterrado", cap: "Red general" }
+        ],
+        vulnerables: [
+          { nombre: "Monasterio de Santo Domingo de Silos", lat: 41.9614, lon: -3.4187, riesgo: "Patrimonio Cultural BIC · Alta concentración de visitantes", dist: "120 m al monte" },
+          { nombre: "Alojamientos turísticos zona este", lat: 41.9628, lon: -3.4168, riesgo: "Medio · Población flotante", dist: "60 m al monte" }
+        ],
+        crm: [
+          { nombre: "CRM · Aparcamiento Autobuses Oeste", lat: 41.9602, lon: -3.4228, desc: "Zona despejada de vegetación, apta para PMA y autobombas." }
+        ],
+        iuf: [
+          {
+            nombre: "Interfaz Este · Laderas del Sabinar",
+            riesgo: "Muy Alto (pendiente y combustible forestal continuo)",
+            coords: [[41.9655, -3.4185], [41.9660, -3.4135], [41.9620, -3.4132], [41.9612, -3.4168]]
+          }
+        ]
+      },
+
+      lerma: {
+        nombre: "Lerma",
+        comarca: "Comarca del Arlanza (Lote 1)",
+        tipo: "Plan de Actuación de Ámbito Local",
+        center: [42.0262, -3.7554],
+        zoom: 15,
+        simIncident: [42.0298, -3.7485],
+        poblacion: "2.560 habitantes censados (7 núcleos de población)",
+        superficie: "166,4 km² (amplia red de accesos junto a A-1)",
+        canalesAviso: "Policía Local, megafonía móvil y redes oficiales municipales.",
+        directorio: [
+          { nombre: "Emergencias Castilla y León", rol: "Activación oficial Plan INFOCAL", tel: "112", urgente: true },
+          { nombre: "Guardia Civil · Puesto Lerma", rol: "Seguridad y tráfico A-1", tel: "062", urgente: false },
+          { nombre: "Alcaldía · Dirección Plan Municipal", rol: "Responsable 24h (Demo)", tel: "947 000 301", urgente: false },
+          { nombre: "Parque Bomberos Voluntarios Lerma", rol: "Primera intervención (Demo)", tel: "947 000 308", urgente: false }
+        ],
+        recursos: [
+          { nombre: "Autobomba urbana/rural ligera", cap: "3.000 L · Dotación 4 efectivos", ubi: "Parque Local" },
+          { nombre: "Camión cisterna municipal", cap: "10.000 L", ubi: "Polígono Industrial" },
+          { nombre: "Policía Local y Protección Civil", cap: "Patrullas de control de accesos", ubi: "Casa Consistorial" }
+        ],
+        refugios: [
+          { nombre: "Polideportivo Municipal de Lerma", lat: 42.0235, lon: -3.7582, aforo: "500 personas", accesibilidad: "Completa · Acceso ambulancias", ruta: "Acceso N-622 / A-1" }
+        ],
+        rutas: [
+          {
+            nombre: "Ruta Evacuación R1 · Conexión Enlace A-1 Sur",
+            estado: "Vía principal de gran capacidad",
+            coords: [[42.0292, -3.7495], [42.0265, -3.7548], [42.0235, -3.7582], [42.0205, -3.7625]]
+          }
+        ],
+        agua: [
+          { nombre: "Hidrante Plaza Ducal", lat: 42.0265, lon: -3.7550, tipo: "Hidrante columna", cap: "Red principal" },
+          { nombre: "Toma de agua Puente Arlanza", lat: 42.0294, lon: -3.7542, tipo: "Carga directa río", cap: "Caudal continuo" }
+        ],
+        vulnerables: [
+          { nombre: "Centro Educativo y Residencial (Demo)", lat: 42.0246, lon: -3.7568, riesgo: "Alto · Evacuación priorizada", dist: "280 m a ribera arbolada" }
+        ],
+        crm: [
+          { nombre: "CRM · Recinto Ferial", lat: 42.0226, lon: -3.7596, desc: "Amplia explanada asfaltada junto a enlace autovía." }
+        ],
+        iuf: [
+          {
+            nombre: "Interfaz Noreste · Ribera y Monte Bajo",
+            riesgo: "Medio-Alto",
+            coords: [[42.0312, -3.7525], [42.0310, -3.7465], [42.0278, -3.7468], [42.0282, -3.7520]]
+          }
+        ]
+      }
+    };
+
+    /*************************************************************************
+     * 2. ESTADO DE LA APLICACIÓN Y DEL ASISTENTE (4 CLICS)
+     *************************************************************************/
+    let currentMuniKey = "covarrubias";
+    let pickMode = false;
+    const wizardState = {
+      lat: null,
+      lon: null,
+      locationLabel: "",
+      situation: "",
+      casualties: "",
+      hasMedicalPriority: false,
+      environment: "",
+      nearestRefuge: null
+    };
+
+    /*************************************************************************
+     * 3. INICIALIZACIÓN DEL MAPA LEAFLET (SIN SERVIDORES NI POSTGIS)
+     *************************************************************************/
+    const map = L.map("map", { zoomControl: true }).setView(MUNICIPIOS.covarrubias.center, 15);
+
+    const basemaps = {
+      osm: L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap"
+      }),
+      sat: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "Ortofoto &copy; Esri / IGN"
+      }),
+      topo: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+        maxZoom: 17,
+        attribution: "&copy; OpenTopoMap"
+      })
+    };
+    let activeBasemap = basemaps.osm.addTo(map);
+
+    // Grupos de capas vectoriales
+    const layers = {
+      refugios: L.layerGroup().addTo(map),
+      rutas: L.layerGroup().addTo(map),
+      agua: L.layerGroup().addTo(map),
+      iuf: L.layerGroup().addTo(map),
+      vulnerables: L.layerGroup().addTo(map),
+      crm: L.layerGroup().addTo(map),
+      dinamica: L.layerGroup().addTo(map) // Punto del usuario + línea al refugio
+    };
+
+    function createIcon(emoji, bgColor, size = 30) {
+      return L.divIcon({
+        className: "",
+        html: `<div class="custom-marker" style="width:${size}px;height:${size}px;background:${bgColor};">${emoji}</div>`,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+        popupAnchor: [0, -size / 2]
+      });
+    }
+
+    /*************************************************************************
+     * 4. CONVERSOR WGS84 -> UTM ETRS89 HUSO 30N (PRECISO PARA BURGOS)
+     *************************************************************************/
+    function latLonToUTM30(lat, lon) {
+      const a = 6378137.0;
+      const f = 1 / 298.257222101; // GRS80 / ETRS89
+      const k0 = 0.9996;
+      const e = Math.sqrt(f * (2 - f));
+      const e2 = (e * e) / (1 - e * e);
+
+      const latRad = lat * Math.PI / 180;
+      const lonRad = lon * Math.PI / 180;
+      const lon0 = -3 * Math.PI / 180; // Meridiano central Huso 30N (-3°)
+
+      const N = a / Math.sqrt(1 - Math.pow(e * Math.sin(latRad), 2));
+      const T = Math.pow(Math.tan(latRad), 2);
+      const C = e2 * Math.pow(Math.cos(latRad), 2);
+      const A = Math.cos(latRad) * (lonRad - lon0);
+
+      const M = a * (
+        (1 - e*e/4 - 3*Math.pow(e,4)/64 - 5*Math.pow(e,6)/256) * latRad
+        - (3*e*e/8 + 3*Math.pow(e,4)/32 + 45*Math.pow(e,6)/1024) * Math.sin(2*latRad)
+        + (15*Math.pow(e,4)/256 + 45*Math.pow(e,6)/1024) * Math.sin(4*latRad)
+        - (35*Math.pow(e,6)/3072) * Math.sin(6*latRad)
+      );
+
+      const x = 500000 + k0 * N * (
+        A + (1 - T + C) * Math.pow(A, 3) / 6
+        + (5 - 18*T + T*T + 72*C - 58*e2) * Math.pow(A, 5) / 120
+      );
+
+      const y = k0 * (
+        M + N * Math.tan(latRad) * (
+          A*A/2
+          + (5 - T + 9*C + 4*C*C) * Math.pow(A, 4) / 24
+          + (61 - 58*T + T*T + 600*C - 330*e2) * Math.pow(A, 6) / 720
+        )
+      );
+
+      return { x: Math.round(x), y: Math.round(y) };
+    }
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2)**2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2)**2;
+      return Math.round(2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    /*************************************************************************
+     * 5. CARGA DE MUNICIPIO Y CAPAS EN EL VISOR
+     *************************************************************************/
+    function loadMunicipio(key) {
+      currentMuniKey = key;
+      const m = MUNICIPIOS[key];
+
+      // Limpiar capas previas
+      Object.values(layers).forEach(g => g.clearLayers());
+      resetWizard();
+
+      map.setView(m.center, m.zoom);
+
+      // Interfaz Urbano-Forestal (Polígonos)
+      m.iuf.forEach(p => {
+        L.polygon(p.coords, {
+          color: "#c2410c",
+          weight: 2,
+          fillColor: "#f97316",
+          fillOpacity: 0.28,
+          dashArray: "6,4"
+        }).bindPopup(`
+          <div class="popup-box">
+            <h4>🌲 ${p.nombre}</h4>
+            <div class="popup-meta"><strong>Nivel de exposición:</strong> ${p.riesgo}</div>
+          </div>
+        `).addTo(layers.iuf);
+      });
+
+      // Rutas de Evacuación (Polilíneas)
+      m.rutas.forEach(r => {
+        L.polyline(r.coords, {
+          color: "#0284c7",
+          weight: 5,
+          opacity: 0.85,
+          dashArray: "10, 7"
+        }).bindPopup(`
+          <div class="popup-box">
+            <h4>➡️ ${r.nombre}</h4>
+            <div class="popup-meta">${r.estado}</div>
+          </div>
+        `).addTo(layers.rutas);
+      });
+
+      // Refugios / Albergues
+      m.refugios.forEach(ref => {
+        L.marker([ref.lat, ref.lon], { icon: createIcon("🛡️", "#16a34a", 32) })
+          .bindPopup(`
+            <div class="popup-box">
+              <h4>🛡️ ${ref.nombre}</h4>
+              <div class="popup-meta">
+                <strong>Aforo:</strong> ${ref.aforo}<br>
+                <strong>Condiciones:</strong> ${ref.accesibilidad}<br>
+                <strong>Acceso:</strong> ${ref.ruta}
+              </div>
+              <a class="popup-gmaps" target="_blank" rel="noopener"
+                 href="https://www.google.com/maps/dir/?api=1&destination=${ref.lat},${ref.lon}">
+                 🧭 Cómo llegar (Google Maps)
+              </a>
+            </div>
+          `).addTo(layers.refugios);
+      });
+
+      // Puntos de Agua
+      m.agua.forEach(a => {
+        L.marker([a.lat, a.lon], { icon: createIcon("💧", "#2563eb", 28) })
+          .bindPopup(`
+            <div class="popup-box">
+              <h4>💧 ${a.nombre}</h4>
+              <div class="popup-meta">
+                <strong>Tipo:</strong> ${a.tipo}<br>
+                <strong>Capacidad:</strong> ${a.cap}
+              </div>
+              <a class="popup-gmaps" target="_blank" rel="noopener"
+                 href="https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lon}">
+                 🧭 Navegar al punto de agua
+              </a>
+            </div>
+          `).addTo(layers.agua);
+      });
+
+      // Elementos Vulnerables
+      m.vulnerables.forEach(v => {
+        L.marker([v.lat, v.lon], { icon: createIcon("⚠️", "#9333ea", 28) })
+          .bindPopup(`
+            <div class="popup-box">
+              <h4>⚠️ ${v.nombre}</h4>
+              <div class="popup-meta">
+                <strong>Vulnerabilidad:</strong> ${v.riesgo}<br>
+                <strong>Distancia al monte:</strong> ${v.dist}
+              </div>
+            </div>
+          `).addTo(layers.vulnerables);
+      });
+
+      // CRM
+      m.crm.forEach(c => {
+        L.marker([c.lat, c.lon], { icon: createIcon("🚩", "#dc2626", 30) })
+          .bindPopup(`
+            <div class="popup-box">
+              <h4>🚩 ${c.nombre}</h4>
+              <div class="popup-meta">${c.desc}</div>
+              <a class="popup-gmaps" target="_blank" rel="noopener"
+                 href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}">
+                 🧭 Acceso vehículos de emergencia
+              </a>
+            </div>
+          `).addTo(layers.crm);
+      });
+
+      // Rellenar Directorio 24h
+      const dirEl = document.getElementById("directoryList");
+      dirEl.innerHTML = m.directorio.map(d => `
+        <div class="phone-row">
+          <div class="phone-info">
+            <strong>${d.nombre}</strong>
+            <span>${d.rol}</span>
+          </div>
+          <a href="tel:${d.tel.replace(/\s+/g, '')}" class="call-chip ${d.urgente ? 'red' : ''}"
+             onclick="${d.tel === '112' ? 'notifyCall112(event)' : ''}">
+            📞 ${d.tel}
+          </a>
+        </div>
+      `).join("");
+
+      document.getElementById("alertChannelsText").textContent = m.canalesAviso;
+
+      // Rellenar Plan y Recursos
+      document.getElementById("planTitle").textContent = `📘 ${m.tipo} · ${m.nombre}`;
+      document.getElementById("planSummary").innerHTML =
+        `<strong>Ámbito:</strong> ${m.comarca}<br><strong>Población:</strong> ${m.poblacion}<br><strong>Territorio:</strong> ${m.superficie}`;
+
+      document.getElementById("resourcesTableBody").innerHTML = m.recursos.map(r => `
+        <tr>
+          <td><strong>${r.nombre}</strong></td>
+          <td>${r.cap}</td>
+          <td>${r.ubi}</td>
+        </tr>
+      `).join("");
+    }
+
+    /*************************************************************************
+     * 6. LÓGICA DEL CUESTIONARIO DE 4 CLICS
+     *************************************************************************/
+    function goToStep(stepNum) {
+      document.querySelectorAll(".wizard-step").forEach(el => el.classList.remove("active"));
+      const targetId = stepNum === 5 ? "step-result" : `step-${stepNum}`;
+      document.getElementById(targetId).classList.add("active");
+
+      for (let i = 1; i <= 4; i++) {
+        const dot = document.getElementById(`dot-${i}`);
+        dot.classList.remove("done", "current");
+        if (i < stepNum) dot.classList.add("done");
+        else if (i === stepNum) dot.classList.add("current");
+      }
+    }
+
+    function setIncidentPoint(lat, lon, label) {
+      wizardState.lat = lat;
+      wizardState.lon = lon;
+      wizardState.locationLabel = label;
+
+      layers.dinamica.clearLayers();
+      L.marker([lat, lon], { icon: createIcon("📍", "#dc2626", 34) })
+        .bindPopup(`<strong>Tu ubicación / incidencia marcada</strong><br>${label}`)
+        .addTo(layers.dinamica)
+        .openPopup();
+
+      map.panTo([lat, lon]);
+      goToStep(2);
+    }
+
+    function useGPSLocation() {
+      if (!navigator.geolocation) {
+        showToast("Tu navegador no permite GPS; usamos ubicación simulada en el municipio.");
+        useSimulatedIncident();
+        return;
+      }
+      showToast("Obteniendo coordenadas GPS...");
+      navigator.geolocation.getCurrentPosition(
+        pos => setIncidentPoint(pos.coords.latitude, pos.coords.longitude, "Ubicación GPS real del dispositivo"),
+        () => {
+          showToast("Sin permiso GPS: aplicando ubicación de demostración en el municipio.");
+          useSimulatedIncident();
+        },
+        { timeout: 6000 }
+      );
+    }
+
+    function useSimulatedIncident() {
+      const m = MUNICIPIOS[currentMuniKey];
+      setIncidentPoint(m.simIncident[0], m.simIncident[1], `Zona interfaz noreste de ${m.nombre} (Simulación)`);
+    }
+
+    function enableMapPickMode() {
+      pickMode = true;
+      document.getElementById("pickBanner").classList.add("visible");
+      document.getElementById("map").style.cursor = "crosshair";
+      // En móvil cerramos el panel para que pueda tocar el mapa cómodamente
+      if (window.innerWidth <= 820) {
+        document.getElementById("sidebar").classList.add("collapsed");
+        document.getElementById("mobileToggle").textContent = "📋 Abrir Panel";
+      }
+    }
+
+    function cancelMapPickMode() {
+      pickMode = false;
+      document.getElementById("pickBanner").classList.remove("visible");
+      document.getElementById("map").style.cursor = "";
+    }
+
+    function selectSituation(text) {
+      wizardState.situation = text;
+      goToStep(3);
+    }
+
+    function selectCasualties(text, isPriority) {
+      wizardState.casualties = text;
+      wizardState.hasMedicalPriority = isPriority;
+      goToStep(4);
+    }
+
+    function selectEnvironment(env) {
+      wizardState.environment = env;
+      buildEmergencyResult();
+      goToStep(5);
+    }
+
+    function buildEmergencyResult() {
+      const m = MUNICIPIOS[currentMuniKey];
+      const utm = latLonToUTM30(wizardState.lat, wizardState.lon);
+
+      // Buscar el refugio más cercano del municipio
+      let nearest = m.refugios[0];
+      let minDist = Infinity;
+      m.refugios.forEach(r => {
+        const d = haversineMeters(wizardState.lat, wizardState.lon, r.lat, r.lon);
+        if (d < minDist) {
+          minDist = d;
+          nearest = r;
+        }
+      });
+      wizardState.nearestRefuge = nearest;
+
+      // Dibujar línea orientativa al refugio en el mapa
+      L.polyline([[wizardState.lat, wizardState.lon], [nearest.lat, nearest.lon]], {
+        color: "#16a34a",
+        weight: 4,
+        dashArray: "6, 8"
+      }).addTo(layers.dinamica);
+
+      // 1. Guion para el 1-1-2
+      const script = [
+        `• MUNICIPIO: ${m.nombre} (Burgos)`,
+        `• COORDENADAS UTM (ETRS89 30N): X=${utm.x} / Y=${utm.y}`,
+        `• COORDENADAS GPS: ${wizardState.lat.toFixed(5)}, ${wizardState.lon.toFixed(5)}`,
+        `• SITUACIÓN: ${wizardState.situation}`,
+        `• PERSONAS / HERIDOS: ${wizardState.casualties}`,
+        `• ENTORNO: ${wizardState.environment === 'vivienda' ? 'Dentro de núcleo urbano / vivienda' : 'Zona forestal / campo abierto / vehículo'}`
+      ].join("\n");
+      document.getElementById("emergencyScript").textContent = script;
+
+      // 2. Recomendación de refugio y ruta
+      const distText = minDist > 1000 ? `${(minDist / 1000).toFixed(2)} km` : `${minDist} m`;
+      document.getElementById("refugeRecommendation").innerHTML = `
+        <strong>Punto seguro asignado:</strong> ${nearest.nombre}<br>
+        <strong>Distancia estimada en línea recta:</strong> ${distText}<br>
+        <strong>Capacidad y acceso:</strong> ${nearest.aforo} · ${nearest.ruta}
+      `;
+      document.getElementById("gmapsRouteBtn").href =
+        `https://www.google.com/maps/dir/?api=1&origin=${wizardState.lat},${wizardState.lon}&destination=${nearest.lat},${nearest.lon}&travelmode=driving`;
+
+      // 3. Pautas de autoprotección personalizadas
+      const tips = [];
+      if (wizardState.hasMedicalPriority) {
+        tips.push("<strong>Prioridad médica:</strong> Mantén la línea libre tras llamar al 1-1-2 y prepara un acceso despejado para servicios sanitarios.");
+      }
+      if (wizardState.environment === "vivienda") {
+        tips.push("<strong>Si las autoridades no ordenan evacuar, confínate:</strong> entra en casa, cierra puertas, ventanas y persianas, y coloca toallas húmedas en las rendijas.");
+        tips.push("<strong>Suministros:</strong> corta el gas y retira mobiliario combustible de terrazas o porches.");
+        tips.push("<strong>Si se ordena evacuación:</strong> lleva DNI, medicación básica, agua y sigue la ruta señalada en azul hacia el albergue municipal.");
+      } else {
+        tips.push("<strong>Aléjate en dirección contraria al humo y al viento:</strong> nunca subas ladera arriba ni entres en barrancos.");
+        tips.push("<strong>Circula por la ruta de evacuación pavimentada (línea azul):</strong> si el humo reduce la visibilidad en coche, enciende luces y cierra ventanillas y ventilación exterior.");
+        tips.push("<strong>Dirígete al punto seguro asignado</strong> y sigue siempre las indicaciones de la Guardia Civil y el operativo INFOCAL.");
+      }
+
+      document.getElementById("adviceList").innerHTML = tips.map(t => `<li>${t}</li>`).join("");
+    }
+
+    function focusEvacuationOnMap() {
+      if (wizardState.lat && wizardState.nearestRefuge) {
+        const bounds = L.latLngBounds(
+          [wizardState.lat, wizardState.lon],
+          [wizardState.nearestRefuge.lat, wizardState.nearestRefuge.lon]
+        );
+        map.fitBounds(bounds, { padding: [50, 50] });
+      }
+      if (window.innerWidth <= 820) {
+        document.getElementById("sidebar").classList.add("collapsed");
+        document.getElementById("mobileToggle").textContent = "📋 Ver Ficha";
+      }
+    }
+
+    function resetWizard() {
+      cancelMapPickMode();
+      layers.dinamica.clearLayers();
+      wizardState.lat = null;
+      wizardState.lon = null;
+      goToStep(1);
+    }
+
+    function copyEmergencyScript() {
+      const txt = document.getElementById("emergencyScript").textContent;
+      navigator.clipboard.writeText(txt)
+        .then(() => showToast("Datos copiados al portapapeles para enviar o leer al 1-1-2"))
+        .catch(() => showToast("No se pudo copiar automáticamente; selecciona el texto manualmente."));
+    }
+
+    /*************************************************************************
+     * 7. INTERACCIÓN GENERAL (MAPA, PESTAÑAS, CAPAS, BASEMAPS)
+     *************************************************************************/
+    map.on("mousemove", e => {
+      const utm = latLonToUTM30(e.latlng.lat, e.latlng.lng);
+      document.getElementById("coordsBar").textContent =
+        `ETRS89 UTM 30N: X=${utm.x}  Y=${utm.y}  |  GPS: ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`;
+    });
+
+    map.on("click", e => {
+      const utm = latLonToUTM30(e.latlng.lat, e.latlng.lng);
+      document.getElementById("coordsBar").textContent =
+        `Punto: UTM 30N X=${utm.x} Y=${utm.y} | GPS: ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`;
+
+      if (pickMode) {
+        cancelMapPickMode();
+        setIncidentPoint(e.latlng.lat, e.latlng.lng, "Punto señalado manualmente en el mapa");
+        if (window.innerWidth <= 820) {
+          document.getElementById("sidebar").classList.remove("collapsed");
+          document.getElementById("mobileToggle").textContent = "🗺️ Ver Mapa";
+        }
+      }
+    });
+
+    // Pestañas
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    // Selector de municipio
+    document.getElementById("muniSelect").addEventListener("change", e => {
+      loadMunicipio(e.target.value);
+      showToast(`Municipio cargado: ${MUNICIPIOS[e.target.value].nombre}`);
+    });
+
+    // Toggle capas
+    function toggleLayer(name, visible) {
+      if (visible) map.addLayer(layers[name]);
+      else map.removeLayer(layers[name]);
+    }
+
+    // Cambio mapa base
+    function setBasemap(type) {
+      map.removeLayer(activeBasemap);
+      activeBasemap = basemaps[type].addTo(map);
+      ["osm", "sat", "topo"].forEach(k => {
+        const b = document.getElementById(`base-${k}`);
+        b.className = k === type ? "btn-block btn-primary" : "btn-block btn-outline";
+      });
+    }
+
+    // Panel móvil
+    function toggleMobilePanel() {
+      const sb = document.getElementById("sidebar");
+      const btn = document.getElementById("mobileToggle");
+      sb.classList.toggle("collapsed");
+      btn.textContent = sb.classList.contains("collapsed") ? "📋 Abrir Panel" : "🗺️ Ver Mapa";
+      setTimeout(() => map.invalidateSize(), 260);
+    }
+
+    function notifyCall112(e) {
+      // En escritorio mostramos aviso amigable; en móvil el navegador lanza el marcador telefónico
+      if (window.innerWidth > 820) {
+        e.preventDefault();
+        showToast("En un teléfono móvil este botón inicia la llamada directa al 1-1-2.");
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove("show"), 3400);
+    }
+
+    // Arranque inicial
+    loadMunicipio("covarrubias");
+  </script>
+</body>
+</html>
